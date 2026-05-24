@@ -1,0 +1,83 @@
+const policyName = 'pdf-download-' + Date.now();
+
+const policy = window.trustedTypes?.createPolicy(policyName, {
+    createScriptURL: (url) => url
+});
+
+let jspdf = document.createElement("script");
+
+jspdf.onload = function () {
+
+    let elements = Array.from(
+        document.querySelectorAll('img[src^="blob:"]')
+    ).filter(img => img.offsetParent !== null);
+
+    if (elements.length === 0) {
+        console.log("No images found. Make sure the file is open and all pages have been scrolled.");
+        return;
+    }
+
+    let pdf = null;
+
+    elements.forEach((img, index) => {
+
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+
+        let canvasElement = document.createElement('canvas');
+        let con = canvasElement.getContext("2d");
+
+        canvasElement.width = width;
+        canvasElement.height = height;
+
+        con.drawImage(img, 0, 0, width, height);
+
+        let imgData = canvasElement.toDataURL("image/jpeg", 1.0);
+
+        let orientation = width > height ? 'l' : 'p';
+
+        if (index === 0) {
+
+            pdf = new jsPDF(orientation, 'pt', [width, height]);
+
+            pdf.addImage(
+                imgData,
+                'JPEG',
+                0,
+                0,
+                width,
+                height
+            );
+
+        } else {
+
+            pdf.addPage([width, height], orientation);
+
+            pdf.addImage(
+                imgData,
+                'JPEG',
+                0,
+                0,
+                width,
+                height
+            );
+        }
+    });
+
+    if (pdf) {
+
+        let fileName = "download_" + Date.now() + ".pdf";
+
+        pdf.save(fileName);
+
+        console.log("PDF downloaded successfully: " + fileName);
+    }
+};
+
+jspdf.src = policy
+    ? policy.createScriptURL(
+        'https://cdnjs.cloudflare.com/ajax/libs/jspdf/1.3.2/jspdf.min.js'
+    )
+    : 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/1.3.2/jspdf.min.js';
+
+document.body.appendChild(jspdf);
